@@ -279,12 +279,15 @@ main {
   display: grid;
   grid-template-columns: minmax(0, var(--measure));
   justify-content: start;
+  align-content: start;
+  min-height: calc(100lvh - 3.35rem);
   gap: 1.5rem;
   padding: 1rem 0 1.75rem;
 }
 
 @media (max-width: 600px) {
   .ceremony-spread {
+    min-height: 100lvh;
     padding: 0.45rem 0 1.75rem;
   }
 }
@@ -463,23 +466,6 @@ main {
 
 .tea-prose p + p {
   margin-top: 0.75em;
-}
-
-.prose-toggle {
-  background: none;
-  border: none;
-  border-bottom: 1px dotted var(--accent);
-  padding: 0;
-  margin-left: 0.4em;
-  font-size: 0.92rem;
-  font-style: italic;
-  color: var(--accent-deep);
-  cursor: pointer;
-}
-
-.prose-toggle:hover {
-  color: var(--ink);
-  border-bottom-style: solid;
 }
 
 .tea-notes-line {

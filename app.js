@@ -103,37 +103,14 @@ function formatTemp(str) {
   return typeset(str).replace(/(\d+)\s*°\s*C/g, '$1\u202f°C');
 }
 
-function sentencePreview(str, limit) {
-  const flat = String(str).replace(/\r?\n+/g, ' ').trim();
-  if (flat.length <= limit) return null;
-  const slice = flat.slice(0, limit);
-  const matches = [...slice.matchAll(/[.!?](?:\s|$)/g)];
-  const cut = matches.length && matches[matches.length - 1].index >= 180
-    ? matches[matches.length - 1].index + 1
-    : slice.lastIndexOf(' ');
-  return cut > 0 ? flat.slice(0, cut).trim() : slice.trim();
-}
-
-function proseHTML(str, { foldLimit = 0, expanded = false } = {}) {
+function proseHTML(str) {
   if (!str) return '';
-  if (foldLimit && !expanded) {
-    const preview = sentencePreview(str, foldLimit);
-    if (preview) {
-      return `<div class="tea-prose"><p>${escapeHTML(typeset(preview))}<button type="button" class="prose-toggle" data-action="expand">Read full note</button></p></div>`;
-    }
-  }
   const paragraphs = String(str)
     .split(/\r?\n+/)
     .map(p => p.trim())
     .filter(Boolean);
   if (paragraphs.length === 0) return '';
-  const showCollapse = foldLimit && expanded && sentencePreview(str, foldLimit);
-  return `<div class="tea-prose">${paragraphs.map((p, idx) => {
-    const toggle = showCollapse && idx === paragraphs.length - 1
-      ? '<button type="button" class="prose-toggle" data-action="collapse">Show less</button>'
-      : '';
-    return `<p>${escapeHTML(typeset(p))}${toggle}</p>`;
-  }).join('')}</div>`;
+  return `<div class="tea-prose">${paragraphs.map(p => `<p>${escapeHTML(typeset(p))}</p>`).join('')}</div>`;
 }
 
 // === Data ===
@@ -397,16 +374,6 @@ function toggleBrewTimer(el) {
 
 const featuredCardEl = document.getElementById('featured-card');
 featuredCardEl.addEventListener('click', e => {
-  const proseBtn = e.target.closest('.prose-toggle');
-  if (proseBtn && currentFeatured) {
-    const expand = proseBtn.dataset.action === 'expand';
-    const proseEl = featuredCardEl.querySelector('.tea-prose');
-    if (proseEl) {
-      const limit = currentFeatured.additives ? 330 : 430;
-      proseEl.outerHTML = proseHTML(currentFeatured.description, { foldLimit: limit, expanded: expand });
-    }
-    return;
-  }
   const el = e.target.closest('.brew-timer[data-minutes]');
   if (!el) return;
   toggleBrewTimer(el);
@@ -467,7 +434,7 @@ function renderFeaturedCard(tea) {
   body.innerHTML = `
     <div class="tea-meta">${metaPieces.join('<span class="meta-sep" aria-hidden="true">·</span>')}</div>
     <h1 class="tea-name">${escapeHTML(typeset(tea.name))}</h1>
-    ${proseHTML(tea.description, { foldLimit: tea.additives ? 330 : 430 })}
+    ${proseHTML(tea.description)}
     ${aromaNotesHTML(tea.aromaNotes)}
     ${additivesHTML(tea.additives)}
   `;
