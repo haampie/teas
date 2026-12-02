@@ -19,13 +19,14 @@
 :root {
   /* Warm linen paper & steeped ink palette */
   --bg: #f6f1e7;
-  --bg-wash: #efe7d8;
+  --bg-wash: rgb(176 141 81 / 0.11);
+  --paper-grain: url("laid-paper.png");
   --ink: #2c1810;
   --ink-secondary: #4e392d;
   --ink-muted: #7c6656;
   --accent: #c4713b;
   --accent-deep: #984b1e;
-  --accent-wash: color-mix(in srgb, var(--accent) 8%, var(--bg));
+  --accent-wash: color-mix(in srgb, var(--accent) 8.5%, transparent);
   --rule: #ddd0be;
   --rule-strong: #c8b69f;
 
@@ -48,6 +49,7 @@
 
 html {
   font-size: 19px;
+  background-color: var(--bg);
   -webkit-text-size-adjust: 100%;
   scrollbar-gutter: stable;
 }
@@ -62,6 +64,10 @@ body {
   font-family: var(--font-serif);
   font-size: 1rem;
   background-color: var(--bg);
+  background-image: var(--paper-grain);
+  background-repeat: repeat;
+  background-size: 192px 192px;
+  background-position: 0 0;
   color: var(--ink);
   line-height: 1.62;
   min-height: 100dvh;
@@ -108,7 +114,11 @@ button, input, select {
 .site-header {
   padding-top: env(safe-area-inset-top, 0px);
   border-bottom: 1px solid transparent;
-  background: var(--bg);
+  background-color: var(--bg);
+  background-image: var(--paper-grain);
+  background-repeat: repeat;
+  background-size: 192px 192px;
+  background-position: 0 0;
   position: sticky;
   top: 0;
   z-index: 20;
@@ -1118,7 +1128,7 @@ main {
 }
 
 .browse-entry.expanded {
-  background: color-mix(in srgb, var(--bg-wash) 45%, var(--bg));
+  background: color-mix(in srgb, var(--bg-wash) 45%, transparent);
 }
 
 .browse-entry-header {
