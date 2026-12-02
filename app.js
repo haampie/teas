@@ -855,5 +855,13 @@ document.getElementById('brand-link').addEventListener('click', e => {
 
 window.addEventListener('popstate', () => navigate(parseHash()));
 
+// === Sticky Header Hairline on Scroll ===
+const siteHeader = document.querySelector('.site-header');
+function syncHeaderBorder() {
+  siteHeader.classList.toggle('scrolled', window.scrollY > 4);
+}
+window.addEventListener('scroll', syncHeaderBorder, { passive: true });
+
 // === Init ===
 navigate(parseHash());
+syncHeaderBorder();
