@@ -1,43 +1,50 @@
 # Tea Time
 
-A static web app for tea recommendations and browsing. Hosted on GitHub Pages.
+A small static site for choosing what to brew from our tea trolley, live at
+<https://haampie.github.io/teas/>.
 
-## Maintaining `teas.csv`
+It picks a tea for the time of day (weighted toward newer *Testing* teas and
+full tins), includes a click-to-start steep timer, and provides a searchable
+index of everything currently in stock.
 
-The tea catalog lives in `teas.csv`. Edit it in **macOS Numbers** and export back to CSV when done.
+## Updating `teas.csv`
 
-### Exporting from Numbers
+The catalog is maintained in macOS Numbers and exported to `teas.csv` as
+UTF-8 (**File → Export To → CSV…**). Cells are trimmed on load and column
+headers are matched case-insensitively.
 
-1. Open the spreadsheet in Numbers.
-2. **File → Export To → CSV…**
-3. In the export dialog, set **Text Encoding** to **Unicode (UTF-8)**.
-4. Save as `teas.csv`, replacing the existing file in this repository.
-5. Open the exported file in a text editor and verify it looks reasonable (no mangled characters, correct number of columns).
+| Column | Values | Used for |
+| --- | --- | --- |
+| `Name` | Text | Display title and URL slug |
+| `Brand` (or `Sourcer`) | Text | Tea house / supplier |
+| `Type` | `Black (Red)`, `Green`, `Oolong (Blue)`, `White`, `Yellow`, `Matcha`, `Infusion` | Category color, filter, and trolley shelf |
+| `Origin` | Country or `n.a.` | Origin display and filter (`n.a.` and `/` are hidden) |
+| `Theme` | Text | Edition label; `Christmas` auto-enables in December, `Specials*` sits behind the Specials toggle |
+| `Daytime` | `Morning`, `Day`, `Evening`, or blank | `Day` and blank appear at any hour; `Morning` (< 11:00) and `Evening` (≥ 17:00) only in their slot |
+| `Temp` | e.g. `90℃` | Water temperature |
+| `Brew` | e.g. `5 min`, `Whisk` | Steep duration; the first integer powers the clickable timer |
+| `Quantity` | `Full`, `Half`, `Quarter`, `Empty` | Tin gauge; `Empty` is hidden, `Full` adds +1 recommendation weight |
+| `Collection` | `Core`, `Range`, `Testing` | Recommendation weight (`Testing` +3, `Range` +2, `Core` +1) |
+| `Since` | Year | Shown in the tasting colophon |
+| `Description` | Text | Tasting notes; blank lines split paragraphs |
+| `Additives` | Text | Shown as *Blended with* when present |
+| `Aroma Notes` | Comma-separated | Tasting notes and search |
+| `Repurchase?` | Text | Kept in the spreadsheet for personal tracking (not displayed) |
 
-### Column reference
+Trolley shelf positions are derived from `Type` (and `Theme` / `Name` for
+infusions):
 
-| Column | Expected values | Notes |
-|---|---|---|
-| Name | Free text | Required |
-| Brand | Free text | Brand or supplier. The CSV header may be `Sourcer` — both work |
-| Type | Free text | e.g. Black (Red), Green, Matcha, Herbal |
-| Origin | Free text or `n.a.` | Country of origin |
-| Theme | Free text | e.g. `Christmas`, `Specials: Herbs`. Leave blank if none |
-| Daytime | `Morning`, `Day`, or `Evening` | `Day` = suitable any time; `Morning`/`Evening` = recommended for that slot only. Leave blank for any time |
-| Temp | Free text | Brewing temperature, e.g. `90℃` |
-| Brew | Free text | Brewing time, e.g. `5 min` |
-| Quantity | `Full`, `Half`, `Quarter`, or `Empty` | Current stock level |
-| Repurchase? | `Yes` or `No` | Whether to reorder when empty. Leave blank if undecided |
-| Collection | `Core`, `Range`, or `Testing` | `Testing` = highest recommendation weight (+3), `Range` = +2, `Core` = +1 — new teas get evaluated faster |
-| Since | Year | When the tea was added, e.g. `2025` |
-| Description | Free text | A sentence or two about the tea |
-| Additives | Free text | e.g. `Flavors (vanilla, caramel)`. Leave blank if none |
-| Aroma Notes | Free text | Comma-separated tasting notes |
+- **Top shelf**: Maté (left), Rooibos (center), other Infusions (right)
+- **Middle shelf**: Black (Red)
+- **Bottom shelf**: Oolong (left), Green (center), White (right)
 
-### Tips
+## Local preview & deployment
 
-- **Spelling and case matter** for cell values of Daytime, Quantity, Repurchase?, and Collection. The app normalises case for these fields, but typos will cause problems. Type and Origin values are used as-is.
-- **Column headers are case-insensitive** — the app matches them regardless of capitalisation. Don't rename or reorder them, though.
-- **Commas in text** are fine — Numbers wraps those fields in quotes automatically on export.
-- **Avoid trailing whitespace** in cells. Numbers generally doesn't add any, but double-check if you've copy-pasted from elsewhere.
-- **Theme prefixes**: teas with a theme starting with `Specials` (e.g. `Specials: Herbs`) are grouped under the Specials toggle in the Recommend view. Teas with `Christmas` in the theme are auto-enabled in December.
+No build step or dependencies — serve the directory over HTTP:
+
+```sh
+python3 -m http.server 8000
+```
+
+Pushing to `main` deploys automatically to GitHub Pages via
+`.github/workflows/pages.yml`.
