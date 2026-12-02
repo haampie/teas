@@ -188,17 +188,6 @@ button, input, select {
   background: var(--accent);
 }
 
-.nav-count {
-  display: inline-block;
-  min-width: 2.5ch;
-  font-variant-caps: normal;
-  font-variant-numeric: oldstyle-nums;
-  font-style: italic;
-  font-size: 0.85rem;
-  letter-spacing: 0;
-  color: var(--ink-muted);
-}
-
 /* === Main Container === */
 main {
   max-width: var(--spread-max);

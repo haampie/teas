@@ -178,7 +178,6 @@ const isSpecials = t => (t.theme || '').toLowerCase().startsWith('specials');
 const isInStock = t => t.quantity !== 'Empty';
 
 const inStockCount = teas.filter(isInStock).length;
-document.getElementById('nav-tea-count').textContent = `(${inStockCount})`;
 
 function getTimeOfDay() {
   const h = new Date().getHours();
