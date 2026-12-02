@@ -441,9 +441,14 @@ function getEligible() {
 function renderFeaturedCard(tea) {
   clearBrewTimer();
   const card = document.getElementById('featured-card');
+  const body = document.getElementById('folio-body');
+  const footer = document.getElementById('folio-footer');
+  const details = document.getElementById('folio-details');
   if (!tea) {
     card.style.removeProperty('--tea-color');
-    card.innerHTML = '<p class="empty-msg">No teas are suited to this hour under the current selection.</p>';
+    body.innerHTML = '<p class="empty-msg">No teas are suited to this hour under the current selection.</p>';
+    details.innerHTML = '';
+    footer.hidden = true;
     return;
   }
 
@@ -459,16 +464,15 @@ function renderFeaturedCard(tea) {
   if (origin) metaPieces.push(`<span class="tea-origin">${escapeHTML(origin)}</span>`);
   if (tea.sourcer) metaPieces.push(`<span class="tea-sourcer">${escapeHTML(typeset(tea.sourcer))}</span>`);
 
-  card.innerHTML = `
-    <div class="folio-body">
-      <div class="tea-meta">${metaPieces.join('<span class="meta-sep" aria-hidden="true">·</span>')}</div>
-      <h1 class="tea-name">${escapeHTML(typeset(tea.name))}</h1>
-      ${proseHTML(tea.description, { foldLimit: tea.additives ? 330 : 430 })}
-      ${aromaNotesHTML(tea.aromaNotes)}
-      ${additivesHTML(tea.additives)}
-    </div>
-    ${teaDetailsHTML(tea, { interactiveTimer: true, showTheme: false })}
+  body.innerHTML = `
+    <div class="tea-meta">${metaPieces.join('<span class="meta-sep" aria-hidden="true">·</span>')}</div>
+    <h1 class="tea-name">${escapeHTML(typeset(tea.name))}</h1>
+    ${proseHTML(tea.description, { foldLimit: tea.additives ? 330 : 430 })}
+    ${aromaNotesHTML(tea.aromaNotes)}
+    ${additivesHTML(tea.additives)}
   `;
+  details.innerHTML = teaDetailsHTML(tea, { interactiveTimer: true, showTheme: false });
+  footer.hidden = false;
 }
 
 function renderAlternatives(eligible, featured) {

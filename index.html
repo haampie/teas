@@ -50,16 +50,18 @@
     <section id="recommend" class="view">
       <div class="ceremony-spread">
         <div class="folio-column">
-          <article id="featured-card" class="featured-folio" aria-live="polite"></article>
-          <div class="folio-actions">
-            <button type="button" id="suggest-btn" class="suggest-btn" aria-label="Suggest another tea">
-              <svg class="suggest-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 4v5h-5"/>
-                <path d="M19.5 14.5a8 8 0 1 1-1.9-8.3L21 9"/>
-              </svg>
-              <span>Suggest another</span>
-            </button>
-          </div>
+          <article id="featured-card" class="featured-folio">
+            <div id="folio-body" class="folio-body" aria-live="polite"></div>
+            <div id="folio-footer" class="folio-footer" hidden>
+              <div id="folio-details" class="folio-details"></div>
+              <button type="button" id="suggest-btn" class="suggest-btn" aria-label="Suggest another tea" title="Suggest another tea">
+                <svg class="suggest-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 4v5h-5"/>
+                  <path d="M19.5 14.5a8 8 0 1 1-1.9-8.3L21 9"/>
+                </svg>
+              </button>
+            </div>
+          </article>
         </div>
 
         <aside class="margin-vignette" aria-hidden="true">
