@@ -61,7 +61,6 @@ function csvToObjects(text) {
     headers.forEach((h, i) => {
       obj[keyMap[h.trim().toLowerCase()] || h.trim()] = (row[i] || '').trim();
     });
-    // Normalize categorical fields to title-case
     for (const f of ['quantity', 'daytime', 'collection']) {
       if (obj[f]) obj[f] = obj[f].charAt(0).toUpperCase() + obj[f].slice(1).toLowerCase();
     }
@@ -73,6 +72,68 @@ function csvToObjects(text) {
 function slugify(s) {
   return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+// === Micro-Typesetting Helpers ===
+function escapeHTML(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function typeset(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/\u00a0/g, ' ')
+    .replace(/(\d+)\s*℃/g, '$1\u202f°C')
+    .replace(/\.\.\./g, '…')
+    .replace(/\s+--\s+/g, ' — ')
+    .replace(/--/g, '—')
+    .replace(/ - /g, ' — ')
+    .replace(/(^|[\s(\[—–])"/g, '$1“')
+    .replace(/"/g, '”')
+    .replace(/(^|[\s(\[—–])'/g, '$1‘')
+    .replace(/'/g, '’');
+}
+
+function formatTemp(str) {
+  if (!str) return '';
+  return typeset(str).replace(/(\d+)\s*°\s*C/g, '$1\u202f°C');
+}
+
+function sentencePreview(str, limit) {
+  const flat = String(str).replace(/\r?\n+/g, ' ').trim();
+  if (flat.length <= limit) return null;
+  const slice = flat.slice(0, limit);
+  const matches = [...slice.matchAll(/[.!?](?:\s|$)/g)];
+  const cut = matches.length && matches[matches.length - 1].index >= 180
+    ? matches[matches.length - 1].index + 1
+    : slice.lastIndexOf(' ');
+  return cut > 0 ? flat.slice(0, cut).trim() : slice.trim();
+}
+
+function proseHTML(str, { foldLimit = 0, expanded = false } = {}) {
+  if (!str) return '';
+  if (foldLimit && !expanded) {
+    const preview = sentencePreview(str, foldLimit);
+    if (preview) {
+      return `<div class="tea-prose"><p>${escapeHTML(typeset(preview))}<button type="button" class="prose-toggle" data-action="expand">Read full note</button></p></div>`;
+    }
+  }
+  const paragraphs = String(str)
+    .split(/\r?\n+/)
+    .map(p => p.trim())
+    .filter(Boolean);
+  if (paragraphs.length === 0) return '';
+  const showCollapse = foldLimit && expanded && sentencePreview(str, foldLimit);
+  return `<div class="tea-prose">${paragraphs.map((p, idx) => {
+    const toggle = showCollapse && idx === paragraphs.length - 1
+      ? '<button type="button" class="prose-toggle" data-action="collapse">Show less</button>'
+      : '';
+    return `<p>${escapeHTML(typeset(p))}${toggle}</p>`;
+  }).join('')}</div>`;
 }
 
 // === Data ===
@@ -116,6 +177,9 @@ const isChristmas = t => (t.theme || '').toLowerCase().includes('christmas');
 const isSpecials = t => (t.theme || '').toLowerCase().startsWith('specials');
 const isInStock = t => t.quantity !== 'Empty';
 
+const inStockCount = teas.filter(isInStock).length;
+document.getElementById('nav-tea-count').textContent = `(${inStockCount})`;
+
 function getTimeOfDay() {
   const h = new Date().getHours();
   if (h < 11) return 'Morning';
@@ -123,8 +187,15 @@ function getTimeOfDay() {
   return 'Evening';
 }
 
+function getTimePeriodPhrase() {
+  const h = new Date().getHours();
+  if (h < 11) return 'this morning';
+  if (h < 17) return 'this afternoon';
+  return 'this evening';
+}
+
 function badgeColor(type) {
-  const t = type.toLowerCase();
+  const t = (type || '').toLowerCase();
   if (t.includes('matcha')) return 'var(--badge-matcha)';
   if (t.includes('black') || t.includes('red')) return 'var(--badge-black)';
   if (t.includes('green')) return 'var(--badge-green)';
@@ -133,6 +204,59 @@ function badgeColor(type) {
   if (t.includes('infusion')) return 'var(--badge-infusion)';
   if (t.includes('yellow')) return 'var(--badge-yellow)';
   return 'var(--accent)';
+}
+
+function shortType(type) {
+  return (type || '').split(' ')[0];
+}
+
+// Maps teas to their labeled shelves on the 3-tier living-room trolley:
+// Top: Maté (left) · Rooibos (center) · Infusion (right)
+// Middle: Black tea (full)
+// Bottom: Oolong (left) · Green tea (center) · White tea (right)
+function trolleyLocation(tea) {
+  const type = (tea.type || '').toLowerCase();
+  const theme = (tea.theme || '').toLowerCase();
+  const name = (tea.name || '').toLowerCase();
+
+  if (type.includes('black') || type.includes('red')) {
+    return { tier: 1, slot: 'full', label: 'Middle shelf' };
+  }
+  if (type.includes('oolong') || type.includes('blue')) {
+    return { tier: 2, slot: 'left', label: 'Bottom · Left' };
+  }
+  if (type.includes('green')) {
+    return { tier: 2, slot: 'center', label: 'Bottom · Center' };
+  }
+  if (type.includes('white')) {
+    return { tier: 2, slot: 'right', label: 'Bottom · Right' };
+  }
+  if (type.includes('infusion')) {
+    if (theme.includes('maté') || theme.includes('mate')) {
+      return { tier: 0, slot: 'left', label: 'Top · Left' };
+    }
+    if (theme.includes('rooibos') || name.includes('rooibos')) {
+      return { tier: 0, slot: 'center', label: 'Top · Center' };
+    }
+    return { tier: 0, slot: 'right', label: 'Top · Right' };
+  }
+  return null;
+}
+
+function trolleyMarkSVG(loc) {
+  const ys = [3, 7.5, 12];
+  const y = ys[loc.tier];
+  const segments = {
+    full: [3, 19],
+    left: [3, 8.2],
+    center: [8.4, 13.6],
+    right: [13.8, 19],
+  };
+  const [x1, x2] = segments[loc.slot];
+  return `<svg class="trolley-svg" viewBox="0 0 22 15" width="20" height="14" aria-hidden="true">
+    <path d="M2 1.5v12M20 1.5v12M2 3h18M2 7.5h18M2 12h18" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"/>
+    <line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round"/>
+  </svg>`;
 }
 
 function quantityDots(q) {
@@ -154,14 +278,45 @@ function parseBrewMinutes(str) {
   return m ? parseInt(m[1], 10) : null;
 }
 
-function teaDetailsHTML(t, { showBrand = true } = {}) {
+function parseAromaNotes(str) {
+  if (!str) return [];
+  return str
+    .split(',')
+    .map(s => s.replace(/\u00a0/g, ' ').trim())
+    .filter(Boolean)
+    .map(s => s.toLowerCase());
+}
+
+function aromaNotesHTML(str) {
+  const notes = parseAromaNotes(str);
+  if (notes.length === 0) return '';
+  const formatted = notes.join(', ');
+  const titled = formatted.charAt(0).toUpperCase() + formatted.slice(1);
+  return `<p class="tea-notes-line"><span class="label-sc">Tasting notes</span><em>${escapeHTML(titled)}</em></p>`;
+}
+
+function additivesHTML(str) {
+  if (!str) return '';
+  return `<p class="tea-additives"><span class="label-sc">Blended with</span>${escapeHTML(typeset(str))}</p>`;
+}
+
+function teaDetailsHTML(t, { interactiveTimer = false, showTheme = true, showSince = false } = {}) {
+  const mins = parseBrewMinutes(t.brew);
+  const brewLabel = typeset(t.brew);
+  let brewMarkup = escapeHTML(brewLabel);
+  if (interactiveTimer && mins !== null) {
+    brewMarkup = `<span class="brew-timer" role="button" tabindex="0" data-minutes="${mins}" data-original="${escapeHTML(brewLabel)}" aria-label="Begin ${mins}-minute steep timer"><span class="brew-timer-value">${escapeHTML(brewLabel)}</span><span class="brew-timer-hint">steep</span></span>`;
+  }
+
+  const loc = trolleyLocation(t);
+
   return `<dl class="tea-details">
-    ${t.temp ? `<div><dt>Temperature</dt><dd>${t.temp}</dd></div>` : ''}
-    ${t.brew ? `<div><dt>Brew time</dt><dd>${parseBrewMinutes(t.brew) !== null ? `<span class="brew-timer" data-minutes="${parseBrewMinutes(t.brew)}" data-original="${t.brew}">${t.brew}</span>` : t.brew}</dd></div>` : ''}
-    ${t.quantity ? `<div><dt>Stock</dt><dd><span class="quantity-dots">${quantityDots(t.quantity)}</span></dd></div>` : ''}
-    ${t.aromaNotes ? `<div><dt>Aroma notes</dt><dd>${t.aromaNotes}</dd></div>` : ''}
-    ${showBrand && t.sourcer ? `<div><dt>Brand</dt><dd>${t.sourcer}</dd></div>` : ''}
-    ${t.theme ? `<div><dt>Theme</dt><dd>${t.theme}</dd></div>` : ''}
+    ${t.temp ? `<div><dt>Water</dt><dd>${escapeHTML(formatTemp(t.temp))}</dd></div>` : ''}
+    ${t.brew ? `<div><dt>Infusion</dt><dd>${brewMarkup}</dd></div>` : ''}
+    ${t.quantity ? `<div><dt>Tin</dt><dd><span class="quantity-wrap"><span class="quantity-dots" aria-hidden="true">${quantityDots(t.quantity)}</span><span class="quantity-text">${escapeHTML(t.quantity)}</span></span></dd></div>` : ''}
+    ${loc ? `<div><dt>Trolley</dt><dd><span class="trolley-loc">${trolleyMarkSVG(loc)}<span class="trolley-label">${escapeHTML(loc.label)}</span></span></dd></div>` : ''}
+    ${showSince && t.since ? `<div><dt>In trolley</dt><dd>Since ${escapeHTML(t.since)}</dd></div>` : ''}
+    ${showTheme && t.theme ? `<div><dt>Edition</dt><dd>${escapeHTML(typeset(t.theme))}</dd></div>` : ''}
   </dl>`;
 }
 
@@ -194,53 +349,83 @@ function clearBrewTimer() {
     clearInterval(brewTimerInterval);
     brewTimerInterval = null;
   }
+  brewTimerDone = false;
 }
 
-document.getElementById('featured-card').addEventListener('click', e => {
-  const el = e.target.closest('.brew-timer[data-minutes]');
-  if (!el) return;
+function toggleBrewTimer(el) {
+  const valEl = el.querySelector('.brew-timer-value') || el;
 
-  // Done state → reset to idle
   if (brewTimerDone) {
     brewTimerDone = false;
-    el.textContent = el.dataset.original;
-    el.classList.remove('active');
+    valEl.textContent = el.dataset.original;
+    el.classList.remove('active', 'done');
+    el.style.removeProperty('--timer-progress');
     return;
   }
 
-  // Running state → cancel, reset to idle
   if (brewTimerInterval) {
     clearBrewTimer();
-    el.textContent = el.dataset.original;
-    el.classList.remove('active');
+    valEl.textContent = el.dataset.original;
+    el.classList.remove('active', 'done');
+    el.style.removeProperty('--timer-progress');
     return;
   }
 
-  // Idle state → start countdown using wall-clock end time
-  const endTime = Date.now() + parseInt(el.dataset.minutes, 10) * 60_000;
+  const totalSeconds = parseInt(el.dataset.minutes, 10) * 60;
+  const endTime = Date.now() + totalSeconds * 1000;
   el.classList.add('active');
 
   function update() {
     const remaining = Math.max(0, Math.ceil((endTime - Date.now()) / 1000));
+    const progress = Math.min(1, (totalSeconds - remaining) / totalSeconds);
+    el.style.setProperty('--timer-progress', progress.toFixed(4));
+
     if (remaining <= 0) {
-      clearBrewTimer();
+      clearInterval(brewTimerInterval);
+      brewTimerInterval = null;
       brewTimerDone = true;
-      el.textContent = 'Ready';
+      el.classList.add('done');
+      valEl.textContent = 'Ready to pour';
     } else {
       const m = Math.floor(remaining / 60);
       const s = remaining % 60;
-      el.textContent = `${m}:${s.toString().padStart(2, '0')}`;
+      valEl.textContent = `${m}:${s.toString().padStart(2, '0')}`;
     }
   }
   update();
 
   brewTimerInterval = setInterval(update, 1000);
+}
+
+const featuredCardEl = document.getElementById('featured-card');
+featuredCardEl.addEventListener('click', e => {
+  const proseBtn = e.target.closest('.prose-toggle');
+  if (proseBtn && currentFeatured) {
+    const expand = proseBtn.dataset.action === 'expand';
+    const proseEl = featuredCardEl.querySelector('.tea-prose');
+    if (proseEl) {
+      const limit = currentFeatured.additives ? 330 : 430;
+      proseEl.outerHTML = proseHTML(currentFeatured.description, { foldLimit: limit, expanded: expand });
+    }
+    return;
+  }
+  const el = e.target.closest('.brew-timer[data-minutes]');
+  if (!el) return;
+  toggleBrewTimer(el);
+});
+featuredCardEl.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const el = e.target.closest('.brew-timer[data-minutes]');
+  if (!el) return;
+  e.preventDefault();
+  toggleBrewTimer(el);
 });
 
 // === Recommend View ===
 const shownSet = new Set();
 let currentFeatured = null;
 let currentView = 'recommend';
+let xmasAutoEnabled = false;
 
 function getEligible() {
   const tod = getTimeOfDay();
@@ -257,77 +442,132 @@ function getEligible() {
 
 function renderFeaturedCard(tea) {
   clearBrewTimer();
+  const card = document.getElementById('featured-card');
   if (!tea) {
-    document.getElementById('featured-card').innerHTML = '<p class="empty-msg">No teas available for this time of day.</p>';
+    card.style.removeProperty('--tea-color');
+    card.innerHTML = '<p class="empty-msg">No teas are suited to this hour under the current selection.</p>';
     return;
   }
+
   const origin = validOrigin(tea);
-  document.getElementById('featured-card').innerHTML = `
-    <h2 class="tea-name">${tea.name}</h2>
-    <div class="tea-meta">
-      <span class="badge" style="background:${badgeColor(tea.type)}">${tea.type}</span>
-      ${origin ? `<span class="tea-origin">${origin}</span>` : ''}
-      ${tea.sourcer ? `<span>·</span><span class="tea-sourcer">${tea.sourcer}</span>` : ''}
+  const color = badgeColor(tea.type);
+  card.style.setProperty('--tea-color', color);
+
+  const metaPieces = [
+    `<span class="tea-type-tag">${escapeHTML(tea.type)}</span>`
+  ];
+  if (origin) metaPieces.push(`<span class="tea-origin">${escapeHTML(origin)}</span>`);
+  if (tea.sourcer) metaPieces.push(`<span class="tea-sourcer">${escapeHTML(typeset(tea.sourcer))}</span>`);
+  if (tea.theme) metaPieces.push(`<span class="tea-theme-label">${escapeHTML(typeset(tea.theme))}</span>`);
+  if (tea.since) metaPieces.push(`<span class="tea-since">since ${escapeHTML(tea.since)}</span>`);
+
+  card.innerHTML = `
+    <div class="folio-body">
+      <div class="tea-meta">${metaPieces.join('<span class="meta-sep" aria-hidden="true">·</span>')}</div>
+      <h1 class="tea-name">${escapeHTML(typeset(tea.name))}</h1>
+      ${proseHTML(tea.description, { foldLimit: tea.additives ? 330 : 430 })}
+      ${aromaNotesHTML(tea.aromaNotes)}
+      ${additivesHTML(tea.additives)}
     </div>
-    <p class="tea-description">${tea.description}</p>
-    ${teaDetailsHTML(tea, { showBrand: false })}
+    ${teaDetailsHTML(tea, { interactiveTimer: true, showTheme: false, showSince: false })}
   `;
 }
 
 function renderAlternatives(eligible, featured) {
   const heading = document.getElementById('alternatives-heading');
-  const grid = document.getElementById('alternatives');
+  const countEl = document.getElementById('alternatives-count');
+  const ledger = document.getElementById('alternatives');
+
+  heading.textContent = `Also suited for ${getTimePeriodPhrase()}`;
+
   if (eligible.length === 0) {
     heading.hidden = true;
-    grid.innerHTML = '';
+    countEl.textContent = '';
+    ledger.innerHTML = '';
     return;
   }
+
   heading.hidden = false;
-  grid.innerHTML = eligible.map(t => `
-    <div class="alt-card${t.id === featured?.id ? ' alt-selected' : ''}" data-id="${t.id}">
-      <span class="badge" style="background:${badgeColor(t.type)}">${t.type.split(' ')[0]}</span>
-      <div class="alt-info">
-        <div class="alt-name">${t.name}</div>
-        <div class="alt-sub">${t.aromaNotes || t.origin || ''}</div>
-      </div>
-    </div>
-  `).join('');
+  countEl.textContent = `${eligible.length} ${eligible.length === 1 ? 'tea' : 'teas'}`;
+  ledger.innerHTML = eligible.map(t => {
+    const isSelected = t.id === featured?.id;
+    const origin = validOrigin(t);
+    const notes = parseAromaNotes(t.aromaNotes).slice(0, 3).join(', ');
+
+    return `
+      <button type="button" class="alt-row${isSelected ? ' alt-selected' : ''}" data-id="${t.id}" style="--tea-color:${badgeColor(t.type)}">
+        <span class="alt-marker" aria-hidden="true">${isSelected ? '✦' : '<span class="tea-swatch"></span>'}</span>
+        <span class="alt-main">
+          <span class="alt-name">${escapeHTML(typeset(t.name))}</span>
+          <span class="alt-origin">${escapeHTML(origin || t.sourcer || shortType(t.type))}</span>
+        </span>
+        <span class="alt-right">
+          ${notes ? `<span class="alt-notes">${escapeHTML(notes)}</span>` : ''}
+          ${t.brew ? `<span class="alt-brew">${escapeHTML(typeset(t.brew))}</span>` : ''}
+        </span>
+      </button>
+    `;
+  }).join('');
 }
 
-function promoteToFeatured(tea) {
+// Update only the two affected rows instead of repopulating the whole alternatives list
+function updateSelectedAlternative(teaId) {
+  const ledger = document.getElementById('alternatives');
+  const prev = ledger.querySelector('.alt-row.alt-selected');
+  if (prev) {
+    prev.classList.remove('alt-selected');
+    const prevMarker = prev.querySelector('.alt-marker');
+    if (prevMarker) prevMarker.innerHTML = '<span class="tea-swatch"></span>';
+  }
+  const next = ledger.querySelector(`.alt-row[data-id="${teaId}"]`);
+  if (next) {
+    next.classList.add('alt-selected');
+    const nextMarker = next.querySelector('.alt-marker');
+    if (nextMarker) nextMarker.textContent = '✦';
+  }
+}
+
+function promoteToFeatured(tea, { scrollIfNeeded = false } = {}) {
+  const cardTopBefore = featuredCardEl.getBoundingClientRect().top;
   currentFeatured = tea;
   shownSet.add(tea.id);
   renderFeaturedCard(tea);
-  const grid = document.getElementById('alternatives');
-  grid.querySelector('.alt-selected')?.classList.remove('alt-selected');
-  grid.querySelector(`[data-id="${tea.id}"]`)?.classList.add('alt-selected');
+  updateSelectedAlternative(tea.id);
   setHash({ view: 'recommend', tea: tea.slug }, true);
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (scrollIfNeeded && cardTopBefore < 56) {
+    window.scrollTo(0, 0);
+  }
 }
 
 function clearRecommend() {
   renderFeaturedCard(null);
   document.getElementById('alternatives-heading').hidden = true;
+  document.getElementById('alternatives-count').textContent = '';
   document.getElementById('alternatives').innerHTML = '';
 }
 
 function suggestAnother() {
   const eligible = getEligible();
   const unseen = eligible.filter(t => !shownSet.has(t.id));
-  if (unseen.length === 0) { shownSet.clear(); resetRNG(); }
-  const pool = unseen.length > 0 ? unseen : eligible;
-  if (pool.length === 0) {
+  if (unseen.length === 0) {
+    shownSet.clear();
+    if (currentFeatured) shownSet.add(currentFeatured.id);
+    resetRNG();
+  }
+  const pool = unseen.length > 0 ? unseen : eligible.filter(t => t.id !== currentFeatured?.id);
+  const finalPool = pool.length > 0 ? pool : eligible;
+  if (finalPool.length === 0) {
     clearRecommend();
     return;
   }
-  const pick = weightedRandom(pool);
-  promoteToFeatured(pick);
+  const pick = weightedRandom(finalPool);
+  promoteToFeatured(pick, { scrollIfNeeded: false });
 }
 
 function initRecommend(tea) {
-  // Auto-enable Christmas in December
-  if (new Date().getMonth() === 11) {
+  if (!xmasAutoEnabled && new Date().getMonth() === 11) {
     document.getElementById('toggle-christmas').checked = true;
+    xmasAutoEnabled = true;
   }
   shownSet.clear();
   resetRNG();
@@ -353,8 +593,10 @@ function initRecommend(tea) {
 }
 
 document.getElementById('suggest-btn').addEventListener('click', suggestAnother);
+
 function onToggleChange() {
   shownSet.clear();
+  if (currentFeatured) shownSet.add(currentFeatured.id);
   resetRNG();
   renderAlternatives(getEligible(), currentFeatured);
 }
@@ -362,16 +604,10 @@ document.getElementById('toggle-christmas').addEventListener('change', onToggleC
 document.getElementById('toggle-specials').addEventListener('change', onToggleChange);
 
 document.getElementById('alternatives').addEventListener('click', e => {
-  const card = e.target.closest('.alt-card');
-  if (!card) return;
-  const tea = teas.find(t => t.id === Number(card.dataset.id));
-  if (tea) promoteToFeatured(tea);
-});
-
-document.getElementById('browse-grid').addEventListener('click', e => {
-  const card = e.target.closest('.browse-card');
-  if (!card) return;
-  card.classList.toggle('expanded');
+  const row = e.target.closest('.alt-row');
+  if (!row) return;
+  const tea = teas.find(t => t.id === Number(row.dataset.id));
+  if (tea) promoteToFeatured(tea, { scrollIfNeeded: true });
 });
 
 // === Browse View ===
@@ -381,22 +617,23 @@ const filterEls = {
   origin: document.getElementById('filter-origin'),
   christmas: document.getElementById('browse-christmas'),
   specials: document.getElementById('browse-specials'),
+  search: document.getElementById('filter-search'),
 };
 
-const types = [...new Set(teas.map(t => t.type))].sort();
-const typeSelect = filterEls.type;
+const types = [...new Set(teas.map(t => t.type).filter(Boolean))].sort();
 types.forEach(t => {
   const o = document.createElement('option');
-  o.value = t; o.textContent = t;
-  typeSelect.appendChild(o);
+  o.value = t;
+  o.textContent = t;
+  filterEls.type.appendChild(o);
 });
 
 const origins = [...new Set(teas.map(t => validOrigin(t)).filter(Boolean))].sort();
-const originSelect = filterEls.origin;
 origins.forEach(o => {
   const opt = document.createElement('option');
-  opt.value = o; opt.textContent = o;
-  originSelect.appendChild(opt);
+  opt.value = o;
+  opt.textContent = o;
+  filterEls.origin.appendChild(opt);
 });
 
 function parseHash() {
@@ -444,7 +681,15 @@ function readFiltersFromUI() {
     origin: filterEls.origin.value,
     christmas: filterEls.christmas.checked,
     specials: filterEls.specials.checked,
+    search: (filterEls.search.value || '').trim().toLowerCase(),
   };
+}
+
+function matchesSearch(t, q) {
+  if (!q) return true;
+  const loc = trolleyLocation(t);
+  const hay = `${t.name} ${t.sourcer} ${t.origin} ${t.type} ${t.aromaNotes} ${t.additives} ${t.theme} ${t.description} ${loc ? loc.label : ''}`.toLowerCase();
+  return hay.includes(q);
 }
 
 function getFilteredTeas(f, exclude) {
@@ -455,6 +700,7 @@ function getFilteredTeas(f, exclude) {
     if (isChristmas(t) && !f.christmas) return false;
     if (isSpecials(t) && !f.specials) return false;
     if (!isInStock(t)) return false;
+    if (exclude !== 'search' && !matchesSearch(t, f.search)) return false;
     return true;
   });
 }
@@ -471,10 +717,11 @@ function updateSelectOptions(select, available) {
   if (needsReset) select.value = 'All';
 }
 
+const expandedBrowseIds = new Set();
+
 function renderBrowse() {
   const f = readFiltersFromUI();
 
-  // Update available options for each filter based on the other filters
   const daytimeAvailable = new Set(getFilteredTeas(f, 'daytime').map(t => t.daytime).filter(Boolean));
   const typeAvailable = new Set(getFilteredTeas(f, 'type').map(t => t.type));
   const originAvailable = new Set(getFilteredTeas(f, 'origin').map(t => validOrigin(t)).filter(Boolean));
@@ -483,44 +730,99 @@ function renderBrowse() {
   updateSelectOptions(filterEls.type, typeAvailable);
   updateSelectOptions(filterEls.origin, originAvailable);
 
-  // Re-read filters in case any were reset
   const updatedF = readFiltersFromUI();
   setHash({ view: 'browse', ...updatedF });
 
   const filtered = getFilteredTeas(updatedF);
+  const hasActiveFilter = updatedF.daytime !== 'All' || updatedF.type !== 'All' || updatedF.origin !== 'All' || updatedF.christmas || updatedF.specials || Boolean(updatedF.search);
 
-  const grid = document.getElementById('browse-grid');
+  const resetBtn = document.getElementById('browse-reset');
+  resetBtn.classList.toggle('is-hidden', !hasActiveFilter);
+  resetBtn.tabIndex = hasActiveFilter ? 0 : -1;
+  resetBtn.setAttribute('aria-hidden', String(!hasActiveFilter));
+
+  const countEl = document.getElementById('browse-count');
+  countEl.textContent = filtered.length === inStockCount
+    ? `${inStockCount} teas on the trolley`
+    : `Showing ${filtered.length} of ${inStockCount} in-stock teas`;
+
+  const ledger = document.getElementById('browse-grid');
   const emptyMsg = document.getElementById('browse-empty');
 
   if (filtered.length === 0) {
-    grid.innerHTML = '';
+    ledger.innerHTML = '';
     emptyMsg.hidden = false;
     return;
   }
   emptyMsg.hidden = true;
 
-  grid.innerHTML = filtered.map(t => {
+  ledger.innerHTML = filtered.map(t => {
     const origin = validOrigin(t);
     const oos = !isInStock(t) ? ' out-of-stock' : '';
+    const isExpanded = expandedBrowseIds.has(t.id);
     return `
-    <div class="browse-card-wrapper">
-      <div class="browse-card${oos}" data-id="${t.id}">
-        <div class="browse-card-header">
-          <span class="badge" style="background:${badgeColor(t.type)}">${t.type.split(' ')[0]}</span>
-          <span class="bc-name">${t.name}</span>
-          ${origin ? `<span class="bc-origin">${origin}</span>` : ''}
+      <article class="browse-entry${oos}${isExpanded ? ' expanded' : ''}" data-id="${t.id}" style="--tea-color:${badgeColor(t.type)}">
+        <button type="button" class="browse-entry-header" aria-expanded="${isExpanded}">
+          <span class="be-swatch-col" aria-hidden="true"><span class="tea-swatch"></span></span>
+          <span class="be-main">
+            <span class="be-name">${escapeHTML(typeset(t.name))}</span>
+            ${t.sourcer ? `<span class="be-brand">${escapeHTML(typeset(t.sourcer))}</span>` : ''}
+          </span>
+          <span class="be-right">
+            <span class="be-meta">
+              <span class="be-type">${escapeHTML(shortType(t.type))}</span>
+              ${origin ? `<span class="meta-sep" aria-hidden="true">·</span><span class="be-origin">${escapeHTML(origin)}</span>` : ''}
+            </span>
+            <span class="quantity-dots" title="${escapeHTML(t.quantity)}" aria-hidden="true">${quantityDots(t.quantity)}</span>
+            <span class="be-toggle" aria-hidden="true">${isExpanded ? '−' : '+'}</span>
+          </span>
+        </button>
+        <div class="browse-entry-detail">
+          ${proseHTML(t.description)}
+          ${aromaNotesHTML(t.aromaNotes)}
+          ${additivesHTML(t.additives)}
+          ${teaDetailsHTML(t, { interactiveTimer: false, showTheme: true, showSince: true })}
+          <button type="button" class="steep-link" data-steep-id="${t.id}">Prepare this tea →</button>
         </div>
-        <div class="browse-card-detail">
-          <p class="tea-description">${t.description}</p>
-          ${teaDetailsHTML(t)}
-        </div>
-      </div>
-    </div>`;
+      </article>`;
   }).join('');
 }
 
+document.getElementById('browse-grid').addEventListener('click', e => {
+  const steepBtn = e.target.closest('.steep-link');
+  if (steepBtn) {
+    const tea = teas.find(t => t.id === Number(steepBtn.dataset.steepId));
+    if (tea) {
+      const route = { view: 'recommend', tea: tea.slug };
+      setHash(route, true);
+      navigate(route);
+      window.scrollTo(0, 0);
+    }
+    return;
+  }
+
+  const headerBtn = e.target.closest('.browse-entry-header');
+  if (!headerBtn) return;
+  const entry = headerBtn.closest('.browse-entry');
+  const id = Number(entry.dataset.id);
+  const expanded = entry.classList.toggle('expanded');
+  if (expanded) expandedBrowseIds.add(id);
+  else expandedBrowseIds.delete(id);
+  headerBtn.setAttribute('aria-expanded', String(expanded));
+  const toggleIcon = headerBtn.querySelector('.be-toggle');
+  if (toggleIcon) toggleIcon.textContent = expanded ? '−' : '+';
+});
+
 document.querySelectorAll('#browse .filters select, #browse .filters input').forEach(el => {
   el.addEventListener('change', renderBrowse);
+});
+
+filterEls.search.addEventListener('input', renderBrowse);
+
+document.getElementById('browse-reset').addEventListener('click', () => {
+  applyFiltersToUI({ daytime: 'All', type: 'All', origin: 'All', christmas: false, specials: false });
+  filterEls.search.value = '';
+  renderBrowse();
 });
 
 // === Navigation ===
@@ -547,6 +849,13 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
     setHash(route, true);
     navigate(route);
   });
+});
+
+document.getElementById('brand-link').addEventListener('click', e => {
+  e.preventDefault();
+  const route = { view: 'recommend', tea: currentFeatured?.slug || null };
+  setHash(route, true);
+  navigate(route);
 });
 
 window.addEventListener('popstate', () => navigate(parseHash()));
