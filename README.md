@@ -25,7 +25,7 @@ headers are matched case-insensitively.
 | `Brew` | e.g. `5 min`, `Whisk` | Steep duration; the first integer powers the clickable timer |
 | `Quantity` | `Full`, `Half`, `Quarter`, `Empty` | Tin gauge; `Empty` is hidden, `Full` adds +1 recommendation weight |
 | `Collection` | `Core`, `Range`, `Testing` | Recommendation weight (`Testing` +3, `Range` +2, `Core` +1) |
-| `Since` | Year | Shown in the tasting colophon |
+| `Since` | Year | Kept in the spreadsheet for personal tracking (not displayed) |
 | `Description` | Text | Tasting notes; blank lines split paragraphs |
 | `Additives` | Text | Shown as *Blended with* when present |
 | `Aroma Notes` | Comma-separated | Tasting notes and search |
