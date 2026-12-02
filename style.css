@@ -112,7 +112,6 @@ button, input, select {
 
 /* === Masthead === */
 .site-header {
-  padding-top: env(safe-area-inset-top, 0px);
   border-bottom: 1px solid transparent;
   background-color: var(--bg);
   background-image: var(--paper-grain);
@@ -132,12 +131,27 @@ button, input, select {
 .header-inner {
   max-width: var(--page-max);
   margin: 0 auto;
-  padding: 0 var(--gutter);
+  padding-inline: max(var(--gutter), env(safe-area-inset-left, 0px)) max(var(--gutter), env(safe-area-inset-right, 0px));
   height: 3.35rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
+}
+
+@media (max-width: 600px) {
+  .site-header {
+    background-image:
+      linear-gradient(to bottom, var(--bg) 0%, transparent 1.25rem),
+      var(--paper-grain);
+    background-repeat: no-repeat, repeat;
+    background-size: 100% 1.25rem, 192px 192px;
+    background-position: 0 0, 0 0;
+  }
+
+  .header-inner {
+    height: 2.75rem;
+  }
 }
 
 .brand {
@@ -243,7 +257,7 @@ button, input, select {
 main {
   max-width: var(--page-max);
   margin: 0 auto;
-  padding: 0 var(--gutter) 5rem;
+  padding: 0 max(var(--gutter), env(safe-area-inset-right, 0px)) 5rem max(var(--gutter), env(safe-area-inset-left, 0px));
 }
 
 @media (min-width: 1020px) {
@@ -267,6 +281,12 @@ main {
   justify-content: start;
   gap: 1.5rem;
   padding: 1rem 0 1.75rem;
+}
+
+@media (max-width: 600px) {
+  .ceremony-spread {
+    padding: 0.45rem 0 1.75rem;
+  }
 }
 
 @media (min-width: 1020px) {
@@ -1098,7 +1118,7 @@ main {
 
 @media (max-width: 640px) {
   .browse-header {
-    padding-top: 1.5rem;
+    padding-top: 1rem;
   }
 
   .search-wrap {
