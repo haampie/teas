@@ -274,7 +274,7 @@ main {
 
 .folio-footer {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 0.75rem 1rem;
   margin-top: 1.45rem;
@@ -337,7 +337,7 @@ main {
 @media (max-width: 600px) {
   .featured-folio {
     min-height: 0;
-    padding: 1.25rem 0 1.2rem;
+    padding: 1.25rem 0 0.95rem;
   }
 }
 
@@ -515,8 +515,9 @@ main {
   }
 
   .featured-folio .tea-details {
-    grid-template-columns: auto auto;
-    gap: 0.8rem clamp(0.75rem, 5.5vw, 2.25rem);
+    grid-template-columns: repeat(2, minmax(max-content, 1fr));
+    justify-content: stretch;
+    gap: 0.8rem 0.75rem;
   }
 }
 
