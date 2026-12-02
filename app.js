@@ -300,22 +300,21 @@ function additivesHTML(str) {
   return `<p class="tea-additives"><span class="label-sc">Blended with</span>${escapeHTML(typeset(str))}</p>`;
 }
 
-function teaDetailsHTML(t, { interactiveTimer = false, showTheme = true, showSince = false } = {}) {
+function teaDetailsHTML(t, { interactiveTimer = false, showTheme = true } = {}) {
   const mins = parseBrewMinutes(t.brew);
   const brewLabel = typeset(t.brew);
   let brewMarkup = escapeHTML(brewLabel);
   if (interactiveTimer && mins !== null) {
-    brewMarkup = `<span class="brew-timer" role="button" tabindex="0" data-minutes="${mins}" data-original="${escapeHTML(brewLabel)}" aria-label="Begin ${mins}-minute steep timer"><span class="brew-timer-value">${escapeHTML(brewLabel)}</span><span class="brew-timer-hint">steep</span></span>`;
+    brewMarkup = `<span class="brew-timer" role="button" tabindex="0" data-minutes="${mins}" data-original="${escapeHTML(brewLabel)}" aria-label="Begin ${mins}-minute brew timer"><span class="brew-timer-value">${escapeHTML(brewLabel)}</span><span class="brew-timer-hint">brew</span></span>`;
   }
 
   const loc = trolleyLocation(t);
 
   return `<dl class="tea-details">
     ${t.temp ? `<div><dt>Water</dt><dd>${escapeHTML(formatTemp(t.temp))}</dd></div>` : ''}
-    ${t.brew ? `<div><dt>Infusion</dt><dd>${brewMarkup}</dd></div>` : ''}
+    ${t.brew ? `<div><dt>Steeping</dt><dd>${brewMarkup}</dd></div>` : ''}
     ${t.quantity ? `<div><dt>Tin</dt><dd><span class="quantity-wrap"><span class="quantity-dots" aria-hidden="true">${quantityDots(t.quantity)}</span><span class="quantity-text">${escapeHTML(t.quantity)}</span></span></dd></div>` : ''}
     ${loc ? `<div><dt>Trolley</dt><dd><span class="trolley-loc">${trolleyMarkSVG(loc)}<span class="trolley-label">${escapeHTML(loc.label)}</span></span></dd></div>` : ''}
-    ${showSince && t.since ? `<div><dt>In trolley</dt><dd>Since ${escapeHTML(t.since)}</dd></div>` : ''}
     ${showTheme && t.theme ? `<div><dt>Edition</dt><dd>${escapeHTML(typeset(t.theme))}</dd></div>` : ''}
   </dl>`;
 }
@@ -453,13 +452,13 @@ function renderFeaturedCard(tea) {
   const color = badgeColor(tea.type);
   card.style.setProperty('--tea-color', color);
 
+  // Order: Type · Sub-type (Theme) · Country (Origin) · Brand
   const metaPieces = [
     `<span class="tea-type-tag">${escapeHTML(tea.type)}</span>`
   ];
+  if (tea.theme) metaPieces.push(`<span class="tea-subtype">${escapeHTML(typeset(tea.theme))}</span>`);
   if (origin) metaPieces.push(`<span class="tea-origin">${escapeHTML(origin)}</span>`);
   if (tea.sourcer) metaPieces.push(`<span class="tea-sourcer">${escapeHTML(typeset(tea.sourcer))}</span>`);
-  if (tea.theme) metaPieces.push(`<span class="tea-theme-label">${escapeHTML(typeset(tea.theme))}</span>`);
-  if (tea.since) metaPieces.push(`<span class="tea-since">since ${escapeHTML(tea.since)}</span>`);
 
   card.innerHTML = `
     <div class="folio-body">
@@ -469,7 +468,7 @@ function renderFeaturedCard(tea) {
       ${aromaNotesHTML(tea.aromaNotes)}
       ${additivesHTML(tea.additives)}
     </div>
-    ${teaDetailsHTML(tea, { interactiveTimer: true, showTheme: false, showSince: false })}
+    ${teaDetailsHTML(tea, { interactiveTimer: true, showTheme: false })}
   `;
 }
 
@@ -487,24 +486,25 @@ function renderAlternatives(eligible, featured) {
     return;
   }
 
+  const sorted = [...eligible].sort((a, b) => {
+    const typeCmp = shortType(a.type).localeCompare(shortType(b.type), undefined, { sensitivity: 'base' });
+    if (typeCmp !== 0) return typeCmp;
+    return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+  });
+
   heading.hidden = false;
-  countEl.textContent = `${eligible.length} ${eligible.length === 1 ? 'tea' : 'teas'}`;
-  ledger.innerHTML = eligible.map(t => {
+  countEl.textContent = `${sorted.length} ${sorted.length === 1 ? 'tea' : 'teas'}`;
+  ledger.innerHTML = sorted.map(t => {
     const isSelected = t.id === featured?.id;
-    const origin = validOrigin(t);
-    const notes = parseAromaNotes(t.aromaNotes).slice(0, 3).join(', ');
 
     return `
       <button type="button" class="alt-row${isSelected ? ' alt-selected' : ''}" data-id="${t.id}" style="--tea-color:${badgeColor(t.type)}">
-        <span class="alt-marker" aria-hidden="true">${isSelected ? '✦' : '<span class="tea-swatch"></span>'}</span>
+        <span class="alt-type">${escapeHTML(shortType(t.type))}</span>
         <span class="alt-main">
           <span class="alt-name">${escapeHTML(typeset(t.name))}</span>
-          <span class="alt-origin">${escapeHTML(origin || t.sourcer || shortType(t.type))}</span>
+          ${t.sourcer ? `<span class="alt-brand">${escapeHTML(typeset(t.sourcer))}</span>` : ''}
         </span>
-        <span class="alt-right">
-          ${notes ? `<span class="alt-notes">${escapeHTML(notes)}</span>` : ''}
-          ${t.brew ? `<span class="alt-brew">${escapeHTML(typeset(t.brew))}</span>` : ''}
-        </span>
+        <span class="alt-brew">${escapeHTML(typeset(t.brew))}</span>
       </button>
     `;
   }).join('');
@@ -514,17 +514,9 @@ function renderAlternatives(eligible, featured) {
 function updateSelectedAlternative(teaId) {
   const ledger = document.getElementById('alternatives');
   const prev = ledger.querySelector('.alt-row.alt-selected');
-  if (prev) {
-    prev.classList.remove('alt-selected');
-    const prevMarker = prev.querySelector('.alt-marker');
-    if (prevMarker) prevMarker.innerHTML = '<span class="tea-swatch"></span>';
-  }
+  if (prev) prev.classList.remove('alt-selected');
   const next = ledger.querySelector(`.alt-row[data-id="${teaId}"]`);
-  if (next) {
-    next.classList.add('alt-selected');
-    const nextMarker = next.querySelector('.alt-marker');
-    if (nextMarker) nextMarker.textContent = '✦';
-  }
+  if (next) next.classList.add('alt-selected');
 }
 
 function promoteToFeatured(tea, { scrollIfNeeded = false } = {}) {
@@ -781,7 +773,7 @@ function renderBrowse() {
           ${proseHTML(t.description)}
           ${aromaNotesHTML(t.aromaNotes)}
           ${additivesHTML(t.additives)}
-          ${teaDetailsHTML(t, { interactiveTimer: false, showTheme: true, showSince: true })}
+          ${teaDetailsHTML(t, { interactiveTimer: false, showTheme: true })}
           <button type="button" class="steep-link" data-steep-id="${t.id}">Prepare this tea →</button>
         </div>
       </article>`;

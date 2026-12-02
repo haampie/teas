@@ -36,30 +36,21 @@
     <section id="recommend" class="view">
       <div class="ceremony-spread">
         <div class="folio-column">
-          <div class="folio-bar">
-            <p id="greeting" class="greeting"></p>
-            <script>
-              (function() {
-                var h = new Date().getHours();
-                var text = h < 11 ? 'Good morning — a tea for the hour' : h < 17 ? 'Good afternoon — a tea for the hour' : 'Good evening — a tea for the hour';
-                document.getElementById('greeting').textContent = text;
-              })();
-            </script>
+          <article id="featured-card" class="featured-folio" aria-live="polite"></article>
+          <div class="folio-actions">
             <button type="button" id="suggest-btn" class="suggest-btn" aria-label="Suggest another tea">
               <svg class="suggest-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M21 4v5h-5"/>
                 <path d="M19.5 14.5a8 8 0 1 1-1.9-8.3L21 9"/>
               </svg>
-              <span>Another suggestion</span>
+              <span>Suggest another</span>
             </button>
           </div>
-
-          <article id="featured-card" class="featured-folio" aria-live="polite"></article>
         </div>
 
         <aside class="margin-vignette" aria-hidden="true">
           <figure class="vignette-figure">
-            <img src="teacup-vignette.webp" alt="" class="vignette-img" width="602" height="680" fetchpriority="high">
+            <img src="eva-solo-vignette.svg" alt="" class="vignette-img" width="490" height="505" fetchpriority="high">
           </figure>
         </aside>
       </div>
