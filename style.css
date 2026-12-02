@@ -329,7 +329,7 @@ main {
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: transparent;
+  background-color: var(--bg);
   border: 1px solid var(--rule-strong);
   color: var(--accent-deep);
   cursor: pointer;
@@ -337,13 +337,13 @@ main {
 }
 
 .suggest-btn:hover {
-  background: var(--bg-wash);
+  background-color: color-mix(in srgb, var(--bg) 89%, #b08d51);
   border-color: var(--accent);
   color: var(--ink);
 }
 
 .suggest-btn:active {
-  background: var(--accent-wash);
+  background-color: color-mix(in srgb, var(--bg) 91.5%, var(--accent));
   transform: scale(0.95);
 }
 
@@ -807,6 +807,7 @@ main {
   position: relative;
   width: 11px;
   height: 11px;
+  background-color: var(--bg);
   border: 1px solid var(--rule-strong);
   display: inline-block;
   flex-shrink: 0;
